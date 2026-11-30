@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="description" content="Zero-subscription, offline-capable Sleep, Deep Focus, and Binaural Beats audio app for Android and Windows." />
+  <title>NightShift Audio — Sleep, Focus &amp; Binaural</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-mode="sleep">
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <h1>NightShift Audio</h1>
+          <p class="brand-sub">Offline Sleep, Focus &amp; Headphone Lab</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="installBtn" class="pill-btn hidden" type="button" title="Install as an app on this device">
+          Install App
+        </button>
+        <span id="offlineBadge" class="status-pill" title="Offline ready status">Ready</span>
+      </div>
+    </header>
+
+    <!-- Mode Tabs -->
+    <nav class="mode-tabs" role="tablist" aria-label="Audio Modes">
+      <button class="mode-tab active" role="tab" aria-selected="true" data-tab="sleep" id="tab-sleep" type="button">
+        <span class="tab-title">Shift Sleep</span>
+        <span class="tab-sub">Speaker-friendly</span>
+      </button>
+      <button class="mode-tab" role="tab" aria-selected="false" data-tab="focus" id="tab-focus" type="button">
+        <span class="tab-title">Deep Focus</span>
+        <span class="tab-sub">45m + Walk Break</span>
+      </button>
+      <button class="mode-tab" role="tab" aria-selected="false" data-tab="binaural" id="tab-binaural" type="button">
+        <span class="tab-title">Binaural Beats</span>
+        <span class="tab-sub">Headphones</span>
+      </button>
+    </nav>
+
+    <!-- Main Responsive Grid (1 column on Mobile, 2 columns on Desktop) -->
+    <main class="workspace-grid">
+      <!-- LEFT COLUMN: Mode Controls -->
+      <section class="controls-column">
+
+        <!-- ==================== SLEEP PANEL ==================== -->
+        <div class="mode-panel active" id="panel-sleep" role="tabpanel" aria-labelledby="tab-sleep">
+          <div class="card preset-card">
+            <div class="card-header compact">
+              <div>
+                <h2>One-Tap Sleep Presets</h2>
+                <p class="hint">Pick your room situation — no slider guessing needed.</p>
+              </div>
+            </div>
+            <div class="preset-grid" data-preset-mode="sleep">
+              <button type="button" class="preset-btn" data-preset="sleep-morning">
+                <span class="preset-title">Morning Shield (Auto)</span>
+                <span class="preset-desc">45m Drone &rarr; fades into 6h Brown Noise</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="sleep-quiet">
+                <span class="preset-title">Quiet Room (Music Only)</span>
+                <span class="preset-desc">45m Soft Piano &rarr; pure silence</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="sleep-instant">
+                <span class="preset-title">Instant Shield (Noisy Now)</span>
+                <span class="preset-desc">Drone + Soft Rain together right away</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Phase 1: Sleep Initiation</h2>
+                <p class="hint">Slow music with gentle pulsing that fades out so you drift into deep sleep.</p>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Sleep Sound</label>
+              <div class="segmented" data-group="sleepTrack">
+                <button type="button" class="seg-btn active" data-value="sleep-drone">Warm Drone</button>
+                <button type="button" class="seg-btn" data-value="sleep-piano">Soft Piano</button>
+                <button type="button" class="seg-btn" data-value="none">Noise Only</button>
+              </div>
+              <p id="sleepTrackNote" class="micro-note">Using built-in warm synth until MP3s are added.</p>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="sleepMusicVol">Music Volume</label>
+                <span id="sleepMusicVolVal" class="value-badge">45%</span>
+              </div>
+              <input id="sleepMusicVol" type="range" min="0" max="100" value="45" />
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Sleep Music Fade Timer</label>
+              <div class="segmented" data-group="sleepMusicTimer">
+                <button type="button" class="seg-btn" data-value="30">30m</button>
+                <button type="button" class="seg-btn active" data-value="45">45m</button>
+                <button type="button" class="seg-btn" data-value="60">60m</button>
+              </div>
+              <p class="micro-note">Fades smoothly over the final 2 minutes so sudden silence won't wake you.</p>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="sleepPulseDepth">Gentle Brainwave Pulse (5 Hz &rarr; 2 Hz)</label>
+                <span id="sleepPulseDepthVal" class="value-badge">15%</span>
+              </div>
+              <input id="sleepPulseDepth" type="range" min="0" max="30" value="15" />
+              <p class="micro-note">Slows automatically from relaxed Theta (5 Hz) to deep Delta (2 Hz) over 20 minutes. Works on phone speakers.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Phase 2: Morning Noise Shield</h2>
+                <p class="hint">Runs on its own timer to cover sudden traffic, doors, or daytime noise.</p>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Background Shield</label>
+              <div class="segmented wrap" data-group="sleepShieldType">
+                <button type="button" class="seg-btn" data-value="off">Off</button>
+                <button type="button" class="seg-btn active" data-value="brown">Brown Noise</button>
+                <button type="button" class="seg-btn" data-value="pink">Pink Noise</button>
+                <button type="button" class="seg-btn" data-value="loop-rain">Soft Rain</button>
+                <button type="button" class="seg-btn" data-value="loop-ocean">Ocean</button>
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="sleepShieldVol">Shield Volume (Keep Low)</label>
+                <span id="sleepShieldVolVal" class="value-badge">28%</span>
+              </div>
+              <input id="sleepShieldVol" type="range" min="0" max="100" value="28" />
+              <p class="micro-note">Science tip: Keep overnight noise softer than a quiet conversation and place your phone slightly away from your pillow to protect REM sleep.</p>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">When Shield Starts</label>
+              <div class="segmented" data-group="sleepShieldStart">
+                <button type="button" class="seg-btn active" data-value="after">After Music Fades</button>
+                <button type="button" class="seg-btn" data-value="together">Start Together</button>
+              </div>
+              <p class="micro-note">After Music Fades lets you fall asleep to pure music, then smoothly brings in your Morning Shield as the music ends.</p>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Shield Timer</label>
+              <div class="segmented" data-group="sleepShieldTimer">
+                <button type="button" class="seg-btn" data-value="120">2h</button>
+                <button type="button" class="seg-btn" data-value="240">4h</button>
+                <button type="button" class="seg-btn active" data-value="360">6h</button>
+                <button type="button" class="seg-btn" data-value="0">Continuous</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== FOCUS PANEL ==================== -->
+        <div class="mode-panel" id="panel-focus" role="tabpanel" aria-labelledby="tab-focus">
+          <div class="card preset-card">
+            <div class="card-header compact">
+              <div>
+                <h2>One-Tap Focus Presets</h2>
+                <p class="hint">Pre-balanced music, pulse, noise, and 45m / 5m walk cycles.</p>
+              </div>
+            </div>
+            <div class="preset-grid" data-preset-mode="focus">
+              <button type="button" class="preset-btn" data-preset="focus-reading">
+                <span class="preset-title">Calm Reading</span>
+                <span class="preset-desc">10 Hz Alpha &bull; 55% Music + 15% Brown</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="focus-deep">
+                <span class="preset-title">Deep Work</span>
+                <span class="preset-desc">16 Hz Beta &bull; 50% Music + 20% Brown</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="focus-blocker">
+                <span class="preset-title">Noisy Room Blocker</span>
+                <span class="preset-desc">10 Hz Alpha &bull; 35% Music + 30% Brown</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Deep Focus Audio</h2>
+                <p class="hint">Steady lyric-free music with subtle pulsing to reduce mind-wandering.</p>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Focus Style</label>
+              <div class="segmented" data-group="focusTrack">
+                <button type="button" class="seg-btn active" data-value="focus-alpha">Calm Focus (10 Hz)</button>
+                <button type="button" class="seg-btn" data-value="focus-beta">Alert Focus (16 Hz)</button>
+              </div>
+              <p id="focusTrackNote" class="micro-note">Calm (Alpha) fits reading &amp; planning; Alert (Beta) fits deep work.</p>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="focusMusicVol">Music Volume</label>
+                <span id="focusMusicVolVal" class="value-badge">55%</span>
+              </div>
+              <input id="focusMusicVol" type="range" min="0" max="100" value="55" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="focusPulseDepth">Focus Pulse Strength</label>
+                <span id="focusPulseDepthVal" class="value-badge">14%</span>
+              </div>
+              <input id="focusPulseDepth" type="range" min="0" max="25" value="14" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="focusNoiseVol">Brown Noise Underlay</label>
+                <span id="focusNoiseVolVal" class="value-badge">15%</span>
+              </div>
+              <input id="focusNoiseVol" type="range" min="0" max="40" value="15" />
+              <p class="micro-note">Blends a soft low rumble behind the music to block room distractions.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Desk &amp; Short Walk Cycle</h2>
+                <p class="hint">Health science recommends standing up every 45–60 minutes for a 3–5 minute walk.</p>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Focus Block Length</label>
+              <div class="segmented" data-group="focusWorkMins">
+                <button type="button" class="seg-btn" data-value="25">25m</button>
+                <button type="button" class="seg-btn active" data-value="45">45m (Ideal)</button>
+                <button type="button" class="seg-btn" data-value="60">60m</button>
+                <button type="button" class="seg-btn" data-value="0">Continuous</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Walk Break Length</label>
+              <div class="segmented" data-group="focusBreakMins">
+                <button type="button" class="seg-btn active" data-value="5">5m Walk (Science)</button>
+                <button type="button" class="seg-btn" data-value="15">15m Long Break</button>
+                <button type="button" class="seg-btn" data-value="0">No Reminder</button>
+              </div>
+              <p class="micro-note">Plays a gentle chime when it is time to stand up and walk, then chimes softly when your break ends.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== BINAURAL PANEL ==================== -->
+        <div class="mode-panel" id="panel-binaural" role="tabpanel" aria-labelledby="tab-binaural">
+          <div class="card science-card">
+            <div class="card-header">
+              <div>
+                <h2>What Science Says About Binaural Beats</h2>
+                <p class="hint">Honest summary from 2023–2025 clinical reviews (Requires stereo headphones).</p>
+              </div>
+            </div>
+            <ul class="science-list">
+              <li><strong>Strongest Benefit — Stress &amp; Anxiety Relief:</strong> Recent clinical reviews (2025) show consistent drops in anxiety, heart rate, and tension—great for unwinding after a shift.</li>
+              <li><strong>Pre-Sleep Wind-Down:</strong> Helpful for easing racing thoughts before bed (though bulky headphones are uncomfortable for sleeping all night).</li>
+              <li><strong>Focus &amp; Memory (Mixed Evidence):</strong> Brainwave studies show results vary from person to person; works best softly blended under calm music or brown noise.</li>
+              <li><strong>Headphones Required:</strong> Each ear gets a slightly different pitch (e.g., 180 Hz left, 186 Hz right) so your brain hears a gentle 6 Hz pulse.</li>
+            </ul>
+          </div>
+
+          <div class="card preset-card">
+            <div class="card-header compact">
+              <div>
+                <h2>One-Tap Headphone Presets</h2>
+                <p class="hint">Pre-tuned tone warmth &amp; background layer so it never sounds harsh.</p>
+              </div>
+            </div>
+            <div class="preset-grid" data-preset-mode="binaural">
+              <button type="button" class="preset-btn" data-preset="bin-stress">
+                <span class="preset-title">Post-Shift Decompress</span>
+                <span class="preset-desc">6 Hz Theta + Brown Noise &bull; 25m</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="bin-presleep">
+                <span class="preset-title">Pre-Sleep Calm</span>
+                <span class="preset-desc">3 Hz Delta + Ambient Pad &bull; 15m</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="bin-flow">
+                <span class="preset-title">Calm Flow</span>
+                <span class="preset-desc">10 Hz Alpha + Brown Noise &bull; 30m</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="bin-alert">
+                <span class="preset-title">Alert Work</span>
+                <span class="preset-desc">18 Hz Beta + Pink Noise &bull; 30m</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="bin-gamma">
+                <span class="preset-title">Sharp Sprint</span>
+                <span class="preset-desc">40 Hz Gamma + Brown Noise &bull; 15m</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Headphone Binaural Generator</h2>
+                <p class="hint">Generated live in crystal-clear stereo with optional soothing noise or music.</p>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Goal Preset</label>
+              <div class="segmented wrap" data-group="binauralPreset">
+                <button type="button" class="seg-btn active" data-value="6">Decompress / Stress (6 Hz Theta)</button>
+                <button type="button" class="seg-btn" data-value="3">Pre-Sleep Calm (3 Hz Delta)</button>
+                <button type="button" class="seg-btn" data-value="10">Calm Flow (10 Hz Alpha)</button>
+                <button type="button" class="seg-btn" data-value="18">Alert Work (18 Hz Beta)</button>
+                <button type="button" class="seg-btn" data-value="40">Sharp Focus (40 Hz Gamma)</button>
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="binauralCarrier">Base Tone Warmth (Pitch)</label>
+                <span id="binauralCarrierVal" class="value-badge">180 Hz</span>
+              </div>
+              <input id="binauralCarrier" type="range" min="110" max="320" step="5" value="180" />
+              <p class="micro-note">Lower numbers (120–180 Hz) feel warmer and gentler on the ears.</p>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="binauralVol">Binaural Tone Volume</label>
+                <span id="binauralVolVal" class="value-badge">25%</span>
+              </div>
+              <input id="binauralVol" type="range" min="0" max="80" value="25" />
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Soft Background Layer</label>
+              <div class="segmented wrap" data-group="binauralBackdrop">
+                <button type="button" class="seg-btn active" data-value="brown">Brown Noise</button>
+                <button type="button" class="seg-btn" data-value="pink">Pink Noise</button>
+                <button type="button" class="seg-btn" data-value="sleep-drone">Ambient Pad</button>
+                <button type="button" class="seg-btn" data-value="off">Pure Tone Only</button>
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-label-row">
+                <label for="binauralBackdropVol">Background Layer Volume</label>
+                <span id="binauralBackdropVolVal" class="value-badge">35%</span>
+              </div>
+              <input id="binauralBackdropVol" type="range" min="0" max="100" value="35" />
+            </div>
+
+            <div class="control-group">
+              <label class="control-label">Session Timer</label>
+              <div class="segmented" data-group="binauralTimer">
+                <button type="button" class="seg-btn" data-value="15">15m</button>
+                <button type="button" class="seg-btn active" data-value="30">30m</button>
+                <button type="button" class="seg-btn" data-value="45">45m</button>
+                <button type="button" class="seg-btn" data-value="0">Continuous</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (Desktop) / TOP-OR-BOTTOM SUMMARY (Mobile): Player & Timers -->
+      <aside class="player-column">
+        <div class="card player-card">
+          <div class="player-status-row">
+            <span id="playerModeLabel" class="mode-badge">Shift Sleep</span>
+            <span id="liveFreqBadge" class="freq-badge">Ready</span>
+          </div>
+
+          <!-- Walk Break Banner (shown during Focus Walk Break) -->
+          <div id="walkBanner" class="walk-banner hidden" role="status" aria-live="polite">
+            <div class="walk-banner-text">
+              <strong>Time for a Short Walk!</strong>
+              <span id="walkBannerSub">Stand up, stretch, and walk lightly for 5 minutes.</span>
+            </div>
+            <button id="skipBreakBtn" class="small-btn" type="button">Back to Work</button>
+          </div>
+
+          <button id="masterPlayBtn" class="play-hero-btn" type="button" aria-label="Play or Pause">
+            <span id="playIcon" class="play-icon" aria-hidden="true">&#9654;</span>
+            <span id="playLabel" class="play-label">Start Shift Sleep</span>
+          </button>
+
+          <!-- Live Timers Readout -->
+          <div class="timers-grid" id="timersGrid">
+            <div class="timer-box" id="timerBox1">
+              <span class="timer-title" id="timer1Label">Sleep Music Fade</span>
+              <strong class="timer-value" id="timer1Value">45:00</strong>
+            </div>
+            <div class="timer-box" id="timerBox2">
+              <span class="timer-title" id="timer2Label">Morning Shield</span>
+              <strong class="timer-value" id="timer2Value">06:00:00</strong>
+            </div>
+          </div>
+
+          <div class="player-actions-row">
+            <button id="testChimeBtn" class="ghost-btn hidden" type="button">Test Walk Chime</button>
+            <button id="notifyPermBtn" class="ghost-btn hidden" type="button">Enable Break Alerts</button>
+          </div>
+
+          <p id="sleepVolumeTip" class="micro-note">
+            Bedside tip: Set device volume to 30%–40% and keep your phone 2–3 ft from your pillow.
+          </p>
+
+          <p class="shortcut-hint">
+            Desktop: Press <kbd>Space</kbd> to Play/Pause &bull; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to switch modes &bull; Media keys supported
+          </p>
+        </div>
+
+        <!-- Custom Audio Library / MP3 Loader Card -->
+        <div class="card library-card">
+          <div class="card-header compact">
+            <div>
+              <h3>Your Audio Tracks</h3>
+              <p id="audioLibraryStatus" class="hint">Checking audio folder...</p>
+            </div>
+            <label class="small-btn file-picker-label">
+              Load Local MP3s
+              <input id="localMp3Input" type="file" accept="audio/*" multiple hidden />
+            </label>
+          </div>
+          <ul id="trackStatusList" class="track-list"></ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="audio-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
