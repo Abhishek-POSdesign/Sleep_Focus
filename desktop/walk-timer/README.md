@@ -7,17 +7,19 @@ A silent tray icon that reminds you to stand up and walk. There is no window and
 ## Start it
 Double-click **`Start Walk Timer.vbs`**. A grey **Go** icon appears in the tray.
 
-Windows 11 puts new icons under the **^** arrow at first. Drag the icon onto the taskbar once to keep it visible.
+Windows 11 puts new icons under the **^** arrow at first. To keep it visible, either drag it next to the other tray icons (by the clock, not the middle of the taskbar), or switch **Windows PowerShell** on in Settings → Personalization → Taskbar → Other system tray icons.
 
 ## Use it
 It's manual on purpose. Nothing counts as a walk unless you say so.
 
 | Icon | Meaning | Left-click does |
 |---|---|---|
-| Grey **Go** | Paused or not started | Start |
-| Dark circle with a number | Sitting: minutes until the next walk | Shows the time left |
-| Yellow **!** or a number | Walk due: minutes overdue | Taking a walk |
-| Dark circle, yellow ring, **W** or a number | Walking: minutes walked | Back, restart |
+| Grey alarm clock with pause bars | Paused or not started | Start |
+| White alarm clock; the white part of the face shrinks | Sitting: the white part is the time left before the walk | Shows the minutes left |
+| Yellow alarm clock, ringing | Walk due | Taking a walk |
+| White alarm clock; a yellow part grows over the face | Walking: full at 5 minutes | Back, restart |
+
+It's drawn white and yellow so it stands out on a dark taskbar. Hover over it for the exact minutes.
 
 - When a walk is due you get one soft chime and one Windows notification, then one gentle reminder 10 minutes later if you haven't clicked. After that it stays quiet.
 - During a walk, one soft chime at 5 minutes. It doesn't restart on its own: click **Back, restart** when you're back, or **Pause**.
