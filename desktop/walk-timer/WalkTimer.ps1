@@ -140,7 +140,7 @@ function New-ChimeWav([string]$Path, [double[]]$Freqs) {
     foreach ($f in $Freqs) {
         for ($i = 0; $i -lt $per; $i++) {
             $t = $i / $rate
-            $env = [math]::Exp(-5 * $t / $noteSec) * [math]::Min(1, $i / 300)
+            $env = [math]::Exp(-5 * $t / $noteSec) * [math]::Min(1.0, $i / 300)
             $bw.Write([int16][math]::Round(0.2 * $env * [math]::Sin(2 * [math]::PI * $f * $t) * 32767))
         }
     }
@@ -168,46 +168,65 @@ function Play-Chime([string]$Which) {
 $Tray = New-Object System.Windows.Forms.NotifyIcon
 $script:IconKey = ''
 $script:IconHandle = [IntPtr]::Zero
-function Set-TrayIcon([string]$Text, [string]$Style) {
-    $key = "$Style|$Text"
+# A kitchen-timer alarm clock, drawn for a dark taskbar:
+#   sit  - white clock; the white part of the dark face is the time left, shrinking toward the walk
+#   due  - yellow clock with ringing marks and yellow hands
+#   walk - white clock; a yellow part grows over the face as the walk goes on (full at 5 min)
+#   idle - grey clock with pause bars
+function Set-TrayIcon([string]$Style, [double]$Frac) {
+    $step = [int][math]::Round([math]::Max(0.0, [math]::Min(1.0, $Frac)) * 48)
+    $key = "$Style|$step"
     if ($key -eq $script:IconKey) { return }
     $script:IconKey = $key
     $ink = [Drawing.Color]::FromArgb(20, 20, 20)
     $yellow = [Drawing.Color]::FromArgb(255, 230, 0)
-    switch ($Style) {
-        'sit'  { $bg = $ink;    $fg = [Drawing.Color]::White }
-        'due'  { $bg = $yellow; $fg = $ink }
-        'walk' { $bg = $ink;    $fg = $yellow }
-        default { $bg = [Drawing.Color]::FromArgb(140, 140, 140); $fg = [Drawing.Color]::White }
-    }
+    $light = [Drawing.Color]::FromArgb(242, 242, 242)
+    $grey = [Drawing.Color]::FromArgb(140, 140, 140)
+    $bodyCol = switch ($Style) { 'due' { $yellow } 'idle' { $grey } default { $light } }
     $bmp = New-Object Drawing.Bitmap 32, 32
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
-    $brush = New-Object Drawing.SolidBrush $bg
-    $g.FillEllipse($brush, 0, 0, 31, 31)
-    if ($Style -eq 'walk') {
-        $pen = New-Object Drawing.Pen($yellow, 3)
-        $g.DrawEllipse($pen, 1.5, 1.5, 28, 28)
-        $pen.Dispose()
+    $body = New-Object Drawing.SolidBrush $bodyCol
+    $legs = New-Object Drawing.Pen($bodyCol, 2.5)
+    $face = New-Object Drawing.SolidBrush $ink
+    # bells, legs, body, face
+    $g.FillPie($body, 1, 2, 12, 12, 180, 90)
+    $g.FillPie($body, 19, 2, 12, 12, 270, 90)
+    $g.DrawLine($legs, 9, 27, 6, 31)
+    $g.DrawLine($legs, 23, 27, 26, 31)
+    $g.FillEllipse($body, 4, 6, 24, 24)
+    $g.FillEllipse($face, 7, 9, 18, 18)
+    $sweep = [single](360 * $step / 48)
+    switch ($Style) {
+        'sit' {
+            if ($sweep -gt 0) { $p = New-Object Drawing.SolidBrush $light; $g.FillPie($p, [single]8.5, [single]10.5, [single]15, [single]15, [single]-90, $sweep); $p.Dispose() }
+        }
+        'walk' {
+            if ($sweep -gt 0) { $p = New-Object Drawing.SolidBrush $yellow; $g.FillPie($p, [single]8.5, [single]10.5, [single]15, [single]15, [single]-90, $sweep); $p.Dispose() }
+        }
+        'due' {
+            $ring = New-Object Drawing.Pen($yellow, 1.6)
+            $g.DrawArc($ring, 0, 0, 10, 10, 200, 50)
+            $g.DrawArc($ring, 22, 0, 10, 10, 290, 50)
+            $hands = New-Object Drawing.Pen($yellow, 2.4)
+            $g.DrawLine($hands, 16, 18, 16, 12)
+            $g.DrawLine($hands, 16, 18, 20.5, 18)
+            $ring.Dispose(); $hands.Dispose()
+        }
+        default {
+            $bars = New-Object Drawing.SolidBrush $grey
+            $g.FillRectangle($bars, [single]12.5, [single]13, [single]2.6, [single]10)
+            $g.FillRectangle($bars, [single]17, [single]13, [single]2.6, [single]10)
+            $bars.Dispose()
+        }
     }
-    $size = if ($Text.Length -ge 3) { 11 } elseif ($Text.Length -eq 2) { 14 } else { 17 }
-    $font = New-Object Drawing.Font('Segoe UI', $size, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
-    $sf = New-Object Drawing.StringFormat
-    $sf.Alignment = [Drawing.StringAlignment]::Center
-    $sf.LineAlignment = [Drawing.StringAlignment]::Center
-    $fgBrush = New-Object Drawing.SolidBrush $fg
-    $g.DrawString($Text, $font, $fgBrush, (New-Object Drawing.RectangleF(0, 1, 32, 32)), $sf)
-    if ($SelfTest) {
-        $safe = ($Text -replace '[^A-Za-z0-9]', 'x')
-        $bmp.Save((Join-Path $AppDir "icon-$Style-$safe.png"), [Drawing.Imaging.ImageFormat]::Png)
-    }
+    if ($SelfTest) { $bmp.Save((Join-Path $AppDir "icon-$Style-$step.png"), [Drawing.Imaging.ImageFormat]::Png) }
     $h = $bmp.GetHicon()
     $old = $script:IconHandle
     $Tray.Icon = [Drawing.Icon]::FromHandle($h)
     $script:IconHandle = $h
     if ($old -ne [IntPtr]::Zero) { [void][NightShiftWalk.Native]::DestroyIcon($old) }
-    $fgBrush.Dispose(); $brush.Dispose(); $font.Dispose(); $sf.Dispose(); $g.Dispose(); $bmp.Dispose()
+    $body.Dispose(); $legs.Dispose(); $face.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
 function Show-Note([string]$Title, [string]$Text) {
     if ($SelfTest) { Add-Content -LiteralPath $NotesFile "note $Title"; return }
@@ -220,25 +239,24 @@ function Update-Tray {
     if ($script:Skips) { $tally += ", $($script:Skips) skipped" }
     switch ($script:State) {
         'Sitting' {
-            $left = [math]::Max(0, ($script:DueAt - $now).TotalSeconds)
-            $m = [int][math]::Max(1, [math]::Ceiling($left / 60))
-            $txt = "$m"; $style = 'sit'; $tip = "Walk in $m min - $tally"
+            $left = [math]::Max(0.0, ($script:DueAt - $now).TotalSeconds)
+            $m = [int][math]::Max(1.0, [math]::Ceiling($left / 60))
+            $total = [math]::Max(1.0, ($script:DueAt - $script:Since).TotalSeconds)
+            $frac = $left / $total; $style = 'sit'; $tip = "Walk in $m min - $tally"
         }
         'WalkDue' {
             $m = [int][math]::Floor($secs / 60)
-            $txt = if ($m -lt 1) { '!' } else { "$([math]::Min($m, 99))" }
-            $style = 'due'; $tip = "Time to walk ($m min overdue) - click when you go"
+            $frac = 1; $style = 'due'; $tip = "Time to walk ($m min overdue) - click when you go"
         }
         'Walking' {
             $m = [int][math]::Floor($secs / 60)
-            $txt = if ($m -lt 1) { 'W' } else { "$([math]::Min($m, 99))" }
-            $style = 'walk'; $tip = "Walking $m min - click when you're back"
+            $frac = $secs / $T.WalkChime; $style = 'walk'; $tip = "Walking $m min - click when you're back"
         }
-        default { $txt = 'Go'; $style = 'idle'; $tip = "Walk timer paused - click to start - $tally" }
+        default { $frac = 0; $style = 'idle'; $tip = "Walk timer paused - click to start - $tally" }
     }
     if ($tip.Length -gt 63) { $tip = $tip.Substring(0, 63) }
     $Tray.Text = $tip
-    Set-TrayIcon $txt $style
+    Set-TrayIcon $style $frac
 }
 function Set-State([string]$New) {
     $script:State = $New
@@ -361,7 +379,7 @@ $Tray.add_MouseClick({
         'WalkDue' { Invoke-Walk }
         'Walking' { Invoke-Back }
         'Sitting' {
-            $m = [int][math]::Ceiling([math]::Max(0, ($script:DueAt - (Get-Date)).TotalSeconds) / 60)
+            $m = [int][math]::Ceiling([math]::Max(0.0, ($script:DueAt - (Get-Date)).TotalSeconds) / 60)
             Show-Note 'Walk timer' "Next walk in $m min. Right-click for more."
         }
     }
