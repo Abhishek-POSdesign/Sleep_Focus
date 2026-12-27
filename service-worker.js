@@ -1,6 +1,10 @@
 /* NightShift Audio Service Worker — Cache-First offline shell + safe optional MP3 caching + Range support */
 
-const CACHE_NAME = 'nightshift-audio-v4';
+const CACHE_NAME = 'nightshift-audio-v5';
+// Large music files have their own cache, so app updates do not download them again.
+// Change this name if one of these files changes.
+const MUSIC_CACHE = 'nightshift-music-v1';
+const LONG_AUDIO = ['./audio/sleep-deep.mp3'];
 
 const CORE_ASSETS = [
   './',
@@ -49,24 +53,25 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== MUSIC_CACHE).map((k) => caches.delete(k)));
       await self.clients.claim();
     })()
   );
 });
 
 async function handleRangeResponse(cachedResponse, rangeHeader) {
-  const buffer = await cachedResponse.arrayBuffer();
   const match = /^bytes=(\d+)-(\d+)?/.exec(rangeHeader);
   if (!match) return cachedResponse;
 
+  // A blob slice does not copy the whole file into memory for every request
+  const blob = await cachedResponse.blob();
   const start = Number(match[1]);
-  const end = match[2] ? Math.min(Number(match[2]), buffer.byteLength - 1) : buffer.byteLength - 1;
-  const slice = buffer.slice(start, end + 1);
+  const end = match[2] ? Math.min(Number(match[2]), blob.size - 1) : blob.size - 1;
+  const slice = blob.slice(start, end + 1);
 
   const headers = new Headers(cachedResponse.headers);
-  headers.set('Content-Range', `bytes ${start}-${end}/${buffer.byteLength}`);
-  headers.set('Content-Length', String(slice.byteLength));
+  headers.set('Content-Range', `bytes ${start}-${end}/${blob.size}`);
+  headers.set('Content-Length', String(slice.size));
   headers.set('Accept-Ranges', 'bytes');
 
   return new Response(slice, {
@@ -76,10 +81,27 @@ async function handleRangeResponse(cachedResponse, rangeHeader) {
   });
 }
 
+// Sent by the page: save the long tracks without holding up app installation
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'cache-long-audio') return;
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(MUSIC_CACHE);
+      for (const url of LONG_AUDIO) {
+        if (await cache.match(url, { ignoreVary: true })) continue;
+        try {
+          await cache.add(url);
+        } catch (_) {}
+      }
+    })()
+  );
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+  const isLongAudio = LONG_AUDIO.some((path) => url.pathname.endsWith(path.slice(1)));
   const isMediaOrIcon =
     url.pathname.endsWith('.mp3') ||
     url.pathname.endsWith('.png') ||
@@ -91,14 +113,15 @@ self.addEventListener('fetch', (event) => {
 
       // Media & icons: Cache-First with HTTP Range slicing for reliable offline playback
       if (isMediaOrIcon) {
-        const cached = await cache.match(event.request, { ignoreSearch: true });
+        // ignoreVary: audio elements send other headers than the request that saved the file
+        const cached = await caches.match(event.request, { ignoreSearch: true, ignoreVary: true });
         if (cached) {
           const rangeHeader = event.request.headers.get('range');
           return rangeHeader ? handleRangeResponse(cached, rangeHeader) : cached;
         }
         try {
           const net = await fetch(event.request);
-          if (net && net.ok && url.origin === self.location.origin) {
+          if (net && net.status === 200 && !isLongAudio && url.origin === self.location.origin) {
             cache.put(event.request, net.clone()).catch(() => {});
           }
           return net;

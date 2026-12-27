@@ -62,17 +62,17 @@
               </div>
             </div>
             <div class="preset-grid" data-preset-mode="sleep">
+              <button type="button" class="preset-btn" data-preset="sleep-quiet">
+                <span class="preset-title">Deep Calm (30 min)</span>
+                <span class="preset-desc">30m Deep Pads &rarr; pure silence</span>
+              </button>
               <button type="button" class="preset-btn" data-preset="sleep-morning">
                 <span class="preset-title">Morning Shield (Auto)</span>
-                <span class="preset-desc">45m Drone &rarr; fades into 6h Brown Noise</span>
-              </button>
-              <button type="button" class="preset-btn" data-preset="sleep-quiet">
-                <span class="preset-title">Quiet Room (Music Only)</span>
-                <span class="preset-desc">45m Soft Piano &rarr; pure silence</span>
+                <span class="preset-desc">30m Deep Pads &rarr; fades into 6h Brown Noise</span>
               </button>
               <button type="button" class="preset-btn" data-preset="sleep-instant">
                 <span class="preset-title">Instant Shield (Noisy Now)</span>
-                <span class="preset-desc">Drone + Soft Rain together right away</span>
+                <span class="preset-desc">Deep Pads + Soft Rain together right away</span>
               </button>
             </div>
           </div>
@@ -81,14 +81,14 @@
             <div class="card-header">
               <div>
                 <h2>Phase 1: Sleep Initiation</h2>
-                <p class="hint">Slow music with gentle pulsing that fades out so you drift into deep sleep.</p>
+                <p class="hint">Slow, changing music that fades out over its last two minutes.</p>
               </div>
             </div>
 
             <div class="control-group">
               <label class="control-label">Sleep Sound</label>
               <div class="segmented" data-group="sleepTrack">
-                <button type="button" class="seg-btn active" data-value="sleep-drone">Warm Drone</button>
+                <button type="button" class="seg-btn active" data-value="sleep-deep">Deep Pads</button>
                 <button type="button" class="seg-btn" data-value="sleep-piano">Soft Piano</button>
                 <button type="button" class="seg-btn" data-value="none">Noise Only</button>
               </div>
@@ -106,8 +106,7 @@
             <div class="control-group">
               <label class="control-label">Sleep Music Fade Timer</label>
               <div class="segmented" data-group="sleepMusicTimer">
-                <button type="button" class="seg-btn" data-value="30">30m</button>
-                <button type="button" class="seg-btn active" data-value="45">45m</button>
+                <button type="button" class="seg-btn active" data-value="30">30m</button>
                 <button type="button" class="seg-btn" data-value="60">60m</button>
               </div>
               <p class="micro-note">Fades smoothly over the final 2 minutes so sudden silence won't wake you.</p>
@@ -116,10 +115,10 @@
             <div class="slider-row">
               <div class="slider-label-row">
                 <label for="sleepPulseDepth">Gentle Brainwave Pulse (5 Hz &rarr; 2 Hz)</label>
-                <span id="sleepPulseDepthVal" class="value-badge">15%</span>
+                <span id="sleepPulseDepthVal" class="value-badge">0%</span>
               </div>
-              <input id="sleepPulseDepth" type="range" min="0" max="30" value="15" />
-              <p class="micro-note">Slows automatically from relaxed Theta (5 Hz) to deep Delta (2 Hz) over 20 minutes. Works on phone speakers.</p>
+              <input id="sleepPulseDepth" type="range" min="0" max="30" value="0" />
+              <p class="micro-note">Off by default: Deep Pads has its own slow breathing swell. Slide up to add a pulse that slows from 5 Hz to 2 Hz over 20 minutes.</p>
             </div>
           </div>
 
@@ -134,8 +133,8 @@
             <div class="control-group">
               <label class="control-label">Background Shield</label>
               <div class="segmented wrap" data-group="sleepShieldType">
-                <button type="button" class="seg-btn" data-value="off">Off</button>
-                <button type="button" class="seg-btn active" data-value="brown">Brown Noise</button>
+                <button type="button" class="seg-btn active" data-value="off">Off</button>
+                <button type="button" class="seg-btn" data-value="brown">Brown Noise</button>
                 <button type="button" class="seg-btn" data-value="pink">Pink Noise</button>
                 <button type="button" class="seg-btn" data-value="loop-rain">Soft Rain</button>
                 <button type="button" class="seg-btn" data-value="loop-ocean">Ocean</button>
@@ -411,7 +410,7 @@
           <div class="timers-grid" id="timersGrid">
             <div class="timer-box" id="timerBox1">
               <span class="timer-title" id="timer1Label">Sleep Music Fade</span>
-              <strong class="timer-value" id="timer1Value">45:00</strong>
+              <strong class="timer-value" id="timer1Value">30:00</strong>
             </div>
             <div class="timer-box" id="timerBox2">
               <span class="timer-title" id="timer2Label">Morning Shield</span>

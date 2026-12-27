@@ -6,6 +6,7 @@
   'use strict';
 
   const TRACK_IDS = [
+    'sleep-deep',
     'sleep-drone',
     'sleep-piano',
     'focus-alpha',
@@ -13,6 +14,22 @@
     'loop-rain',
     'loop-ocean'
   ];
+
+  // Very long tracks are streamed instead of being decoded into memory
+  // (62 minutes of decoded stereo would need more than 1 GB).
+  // overlap: seconds in which the end of the track crossfades into its beginning.
+  const STREAM_TRACKS = {
+    'sleep-deep': { url: 'audio/sleep-deep.mp3', overlap: 15 }
+  };
+
+  function equalPowerCurve(from, to) {
+    const curve = new Float32Array(64);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * (Math.PI / 2);
+      curve[i] = to > from ? from + (to - from) * Math.sin(x) : to + (from - to) * Math.cos(x);
+    }
+    return curve;
+  }
 
   // Create a tiny valid 1-second silent WAV Data URI for Android Chrome keep-alive
   function createSilentWavDataUri() {
@@ -80,6 +97,7 @@
       // Decoded MP3 buffers & availability
       this.trackBuffers = {};
       this.trackSources = {}; // 'mp3' | 'local' | 'synth'
+      this.streams = {}; // media elements for STREAM_TRACKS, created on first use
 
       // Active playback handles
       this.activeMusicStopper = null;
@@ -218,6 +236,11 @@
           this.trackSources[id] = 'synth';
         }
         if (!canFetch) continue;
+        if (STREAM_TRACKS[id]) {
+          // Nothing to download up front; it streams when played
+          this.trackSources[id] = 'mp3';
+          continue;
+        }
         try {
           const res = await fetch(`audio/${id}.mp3`);
           if (res.ok) {
@@ -242,7 +265,7 @@
 
       for (const file of fileList) {
         const lower = file.name.toLowerCase();
-        const matchedId = TRACK_IDS.find((id) => lower.includes(id));
+        const matchedId = TRACK_IDS.find((id) => !STREAM_TRACKS[id] && lower.includes(id));
         if (!matchedId) continue;
         try {
           const arr = await file.arrayBuffer();
@@ -331,6 +354,121 @@
       };
     }
 
+    // Two "decks" per long track take turns, so the end can crossfade into the start
+    _getStream(id) {
+      if (!this.streams[id]) {
+        const decks = [0, 1].map(() => {
+          const el = document.createElement('audio');
+          el.src = STREAM_TRACKS[id].url;
+          el.preload = 'none';
+          el.setAttribute('playsinline', '');
+          el.dataset.track = id;
+          el.style.display = 'none';
+          document.body.appendChild(el);
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0;
+          this.ctx.createMediaElementSource(el).connect(gain);
+          gain.connect(this.modCarrierGain);
+          return { el, gain, plays: 0 };
+        });
+        this.streams[id] = { decks, current: 0, session: 0 };
+      }
+      return this.streams[id];
+    }
+
+    _startStreamLoop(id) {
+      const { overlap } = STREAM_TRACKS[id];
+      const stream = this._getStream(id);
+      const session = ++stream.session;
+      const live = () => stream.session === session;
+      let synthStopper = null;
+
+      // The file could not be played (for example offline before it was saved)
+      const fallBack = () => {
+        if (!live() || synthStopper) return;
+        synthStopper = this._startSynthPad('sleep-drone', this.modCarrierGain);
+      };
+
+      const fade = (deck, to, seconds) => {
+        const now = this.ctx.currentTime;
+        const from = deck.gain.gain.value;
+        deck.gain.gain.cancelScheduledValues(0);
+        deck.gain.gain.setValueCurveAtTime(equalPowerCurve(from, to), now, seconds);
+      };
+
+      // Start the other deck from the beginning while the current one fades away
+      const takeOver = (seconds) => {
+        const old = stream.decks[stream.current];
+        stream.current = 1 - stream.current;
+        const deck = stream.decks[stream.current];
+        fade(old, 0, seconds);
+        deck.plays++;
+        if (deck.el.error) deck.el.load();
+        deck.el.currentTime = 0;
+        fade(deck, 1, seconds);
+        deck.el.play().catch((err) => {
+          if (err && err.name !== 'AbortError') fallBack();
+        });
+      };
+
+      const isCurrent = (el) => live() && el === stream.decks[stream.current].el;
+      const onTime = (e) => {
+        if (!isCurrent(e.target)) return;
+        const left = e.target.duration - e.target.currentTime;
+        if (left <= overlap) takeOver(Math.max(1, left));
+      };
+      const onEnded = (e) => { if (isCurrent(e.target)) takeOver(2); };
+      const onError = (e) => { if (isCurrent(e.target)) fallBack(); };
+      const listeners = [['timeupdate', onTime], ['ended', onEnded], ['error', onError]];
+      stream.decks.forEach(({ el }) => listeners.forEach(([name, fn]) => el.addEventListener(name, fn)));
+
+      takeOver(5);
+
+      return () => {
+        stream.session++;
+        const now = this.ctx.currentTime;
+        stream.decks.forEach((deck) => {
+          listeners.forEach(([name, fn]) => deck.el.removeEventListener(name, fn));
+          const value = deck.gain.gain.value;
+          deck.gain.gain.cancelScheduledValues(0);
+          deck.gain.gain.setValueAtTime(value, now);
+          deck.gain.gain.linearRampToValueAtTime(0, now + 0.35);
+          const plays = deck.plays;
+          // Pause once silent, unless a new session has taken this deck again
+          setTimeout(() => { if (deck.plays === plays) deck.el.pause(); }, 450);
+        });
+        if (synthStopper) synthStopper();
+      };
+    }
+
+    // Bundled rain and ocean files hold [last second][loop][first second],
+    // so looping between second 1 and duration - 1 has no audible join
+    _startPaddedLoop(buffer, destNode) {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.loopStart = 1;
+      src.loopEnd = buffer.duration - 1;
+
+      const outGain = this.ctx.createGain();
+      outGain.gain.setValueAtTime(0.0001, now);
+      outGain.gain.linearRampToValueAtTime(1.0, now + 1.8);
+      src.connect(outGain);
+      outGain.connect(destNode);
+      src.start(now, 1);
+
+      return () => {
+        const t = this.ctx.currentTime;
+        outGain.gain.cancelScheduledValues(t);
+        outGain.gain.setValueAtTime(outGain.gain.value, t);
+        outGain.gain.linearRampToValueAtTime(0.0001, t + 0.4);
+        setTimeout(() => {
+          try { src.stop(); src.disconnect(); outGain.disconnect(); } catch (_) {}
+        }, 450);
+      };
+    }
+
     _startSynthPad(trackId, destNode) {
       const now = this.ctx.currentTime;
       const padGain = this.ctx.createGain();
@@ -394,9 +532,11 @@
     _startNoiseOrNature(type, destNode) {
       if (type === 'off') return null;
 
-      // If user loaded an MP3 for rain/ocean, use it cleanly
+      // Rain/ocean files: the bundled ones loop exactly, a user's own file is crossfaded
       if ((type === 'loop-rain' || type === 'loop-ocean') && this.trackBuffers[type]) {
-        return this._startCrossfadedBufferLoop(this.trackBuffers[type], destNode, 2.0);
+        return this.trackSources[type] === 'mp3'
+          ? this._startPaddedLoop(this.trackBuffers[type], destNode)
+          : this._startCrossfadedBufferLoop(this.trackBuffers[type], destNode, 2.0);
       }
 
       const now = this.ctx.currentTime;
@@ -461,7 +601,9 @@
       }
       if (!trackId || trackId === 'none' || trackId === 'off') return;
 
-      if (this.trackBuffers[trackId]) {
+      if (STREAM_TRACKS[trackId] && this.trackSources[trackId] === 'mp3') {
+        this.activeMusicStopper = this._startStreamLoop(trackId);
+      } else if (this.trackBuffers[trackId]) {
         this.activeMusicStopper = this._startCrossfadedBufferLoop(this.trackBuffers[trackId], this.modCarrierGain, 2.5);
       } else {
         this.activeMusicStopper = this._startSynthPad(trackId, this.modCarrierGain);
