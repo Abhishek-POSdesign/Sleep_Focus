@@ -81,20 +81,24 @@ async function handleRangeResponse(cachedResponse, rangeHeader) {
   });
 }
 
-// Sent by the page: save the long tracks without holding up app installation
+// Sent by the page: save the long tracks without holding up app installation.
+// The page may ask more than once, so only one download runs at a time.
+let savingLongAudio = null;
+
+async function saveLongAudio() {
+  const cache = await caches.open(MUSIC_CACHE);
+  for (const url of LONG_AUDIO) {
+    if (await cache.match(url, { ignoreVary: true })) continue;
+    try {
+      await cache.add(url);
+    } catch (_) {}
+  }
+}
+
 self.addEventListener('message', (event) => {
   if (!event.data || event.data.type !== 'cache-long-audio') return;
-  event.waitUntil(
-    (async () => {
-      const cache = await caches.open(MUSIC_CACHE);
-      for (const url of LONG_AUDIO) {
-        if (await cache.match(url, { ignoreVary: true })) continue;
-        try {
-          await cache.add(url);
-        } catch (_) {}
-      }
-    })()
-  );
+  if (!savingLongAudio) savingLongAudio = saveLongAudio().finally(() => { savingLongAudio = null; });
+  event.waitUntil(savingLongAudio);
 });
 
 self.addEventListener('fetch', (event) => {
