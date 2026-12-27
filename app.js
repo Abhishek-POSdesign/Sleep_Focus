@@ -802,13 +802,17 @@
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('service-worker.js').catch(() => {});
-    // Ask for the long sleep track to be saved for offline use
-    const saveLongAudio = () => {
-      const worker = navigator.serviceWorker.controller;
-      if (worker) worker.postMessage({ type: 'cache-long-audio' });
+    // Ask for the long sleep track to be saved for offline use, and ask again until
+    // it is there: a request made while the service worker is starting can be lost
+    const saveLongAudio = async () => {
+      for (const seconds of [0, 5, 15, 45, 120]) {
+        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+        if (await caches.match('audio/sleep-deep.mp3', { ignoreVary: true })) return;
+        const registration = await navigator.serviceWorker.ready;
+        if (registration.active) registration.active.postMessage({ type: 'cache-long-audio' });
+      }
     };
-    navigator.serviceWorker.addEventListener('controllerchange', saveLongAudio);
-    navigator.serviceWorker.ready.then(saveLongAudio);
+    saveLongAudio().catch(() => {});
   }
 
   // Initialize App
