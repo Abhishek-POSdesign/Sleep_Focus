@@ -10,13 +10,14 @@
   const DEFAULT_STATE = {
     mode: 'sleep',
     // Sleep
-    sleepTrack: 'sleep-drone',
+    sleepTrack: 'sleep-deep',
     sleepMusicVol: 45,
-    sleepMusicTimer: 45, // minutes
-    sleepPulseDepth: 15, // 0..30%
-    sleepShieldType: 'brown',
+    sleepMusicTimer: 30, // minutes
+    sleepPulseDepth: 0, // 0..30%
+    sleepShieldType: 'off',
     sleepShieldVol: 25,
     sleepShieldStart: 'after', // 'after' | 'together'
+    sleepSoundVersion: 2,
     sleepShieldTimer: 360, // minutes (0 = continuous)
     // Focus
     focusTrack: 'focus-alpha',
@@ -37,28 +38,28 @@
   const PRESETS = {
     // Sleep
     'sleep-morning': {
-      sleepTrack: 'sleep-drone',
+      sleepTrack: 'sleep-deep',
       sleepMusicVol: 45,
-      sleepMusicTimer: 45,
-      sleepPulseDepth: 15,
+      sleepMusicTimer: 30,
+      sleepPulseDepth: 0,
       sleepShieldType: 'brown',
       sleepShieldVol: 25,
       sleepShieldStart: 'after',
       sleepShieldTimer: 360
     },
     'sleep-quiet': {
-      sleepTrack: 'sleep-piano',
+      sleepTrack: 'sleep-deep',
       sleepMusicVol: 45,
-      sleepMusicTimer: 45,
-      sleepPulseDepth: 15,
+      sleepMusicTimer: 30,
+      sleepPulseDepth: 0,
       sleepShieldType: 'off',
       sleepShieldStart: 'after'
     },
     'sleep-instant': {
-      sleepTrack: 'sleep-drone',
+      sleepTrack: 'sleep-deep',
       sleepMusicVol: 40,
-      sleepMusicTimer: 45,
-      sleepPulseDepth: 15,
+      sleepMusicTimer: 30,
+      sleepPulseDepth: 0,
       sleepShieldType: 'loop-rain',
       sleepShieldVol: 25,
       sleepShieldStart: 'together',
@@ -133,6 +134,7 @@
   };
 
   const TRACK_LABELS = {
+    'sleep-deep': 'Deep Pads',
     'sleep-drone': 'Sleep Drone',
     'sleep-piano': 'Sleep Piano',
     'focus-alpha': 'Focus Alpha',
@@ -145,7 +147,14 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return { ...DEFAULT_STATE };
-      return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+      const saved = JSON.parse(raw);
+      const merged = { ...DEFAULT_STATE, ...saved };
+      // Version 2 brought the long sleep track: move older saved settings onto it once
+      if (!saved.sleepSoundVersion) {
+        const { sleepTrack, sleepMusicTimer, sleepPulseDepth, sleepShieldType } = DEFAULT_STATE;
+        Object.assign(merged, { sleepTrack, sleepMusicTimer, sleepPulseDepth, sleepShieldType });
+      }
+      return merged;
     } catch (_) {
       return { ...DEFAULT_STATE };
     }
@@ -722,7 +731,7 @@
 
     if (sleepNote) {
       sleepNote.textContent = hasSleepMp3
-        ? 'Custom MP3 ready with smooth gap-free looping.'
+        ? 'Deep Pads is a 62-minute piece that slows and darkens as it plays.'
         : 'Using built-in warm sleep pad (works offline right away).';
     }
     if (focusNote) {
@@ -793,6 +802,13 @@
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    // Ask for the long sleep track to be saved for offline use
+    const saveLongAudio = () => {
+      const worker = navigator.serviceWorker.controller;
+      if (worker) worker.postMessage({ type: 'cache-long-audio' });
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', saveLongAudio);
+    navigator.serviceWorker.ready.then(saveLongAudio);
   }
 
   // Initialize App

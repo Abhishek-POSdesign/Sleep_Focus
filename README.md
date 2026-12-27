@@ -7,8 +7,8 @@ A free, offline web app for sleep and focus: sleep music that hands over to a st
 - Plain HTML, CSS and JavaScript. No build step.
 
 ## Audio credits
-- Music tracks (`sleep-drone`, `sleep-piano`, `focus-alpha`) generated with Google Lyria.
-- Rain and ocean loops generated with ElevenLabs sound effects.
+- The 62-minute sleep track (`sleep-deep`) and the rain and ocean loops are composed in code: see `tools/compose/compose.js`.
+- Other music tracks (`sleep-drone`, `sleep-piano`, `focus-alpha`) generated with Google Lyria.
 - Pink and brown noise are generated live in the browser.
 
 ## Note for anyone working on this repo

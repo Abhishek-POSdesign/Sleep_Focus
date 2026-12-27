@@ -62,12 +62,12 @@ Every file lives cleanly inside `d:\Sleep & Focus Music App\`:
   * Persistent `localStorage` settings, live preset matching/highlighting, independent dual Sleep timers (`Morning Shield (Queued)` countdown until handoff), Focus **45m work / 5m walk (or 15m break)** cycle with break banner & optional browser notifications, Windows keyboard shortcuts (`Space`, `1`, `2`, `3`), Media Session lock-screen & keyboard media-key handlers, and local MP3 file picker fallback.
 * **`manifest.json`, `service-worker.js`, `icons/icon-192.png`, `icons/icon-512.png`**
   * Full offline installable PWA setup: Network-First for HTML/CSS/JS (so updates appear on one refresh while online, with instant offline fallback) and Cache-First with HTTP `206` Range slicing for MP3s and icons.
-* **`audio/` (5 of 6 custom tracks installed)**
-  * `sleep-drone.mp3` (from `Deep Analog Sleep Drone.mp3`)
+* **`audio/` (6 of 7 tracks installed)**
+  * `sleep-deep.mp3` (62 minutes, composed by `tools/compose/compose.js`; streamed, not decoded into memory, with a 15 s crossfade from end to start; saved offline in its own cache, so bump `MUSIC_CACHE` if the file changes)
+  * `sleep-drone.mp3` (from `Deep Analog Sleep Drone.mp3`; now used by the binaural "Ambient Pad")
   * `sleep-piano.mp3` (from `Nocturne Sleep Palette.mp3`)
   * `focus-alpha.mp3` (from `Focus Drift.mp3`)
-  * `loop-rain.mp3` (from `Steady_soft_rain_fal_#4-1796031161457.mp3`)
-  * `loop-ocean.mp3` (from `Deep_soft_distant_oc_#4-1796031220908.mp3`)
+  * `loop-rain.mp3`, `loop-ocean.mp3` (composed by the same script; looped between second 1 and duration minus 1)
   * *(Missing optional track: `focus-beta.mp3` — currently falls back cleanly to built-in Focus synth.)*
 
 ---
