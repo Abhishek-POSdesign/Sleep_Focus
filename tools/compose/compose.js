@@ -3,7 +3,6 @@
 //
 //   node compose.js deep  ../../audio/sleep-deep.mp3    (62 minutes, takes a few minutes)
 //   node compose.js rain  ../../audio/loop-rain.mp3     (seamless 60 s loop)
-//   node compose.js ocean ../../audio/loop-ocean.mp3    (seamless 72 s loop)
 //
 // The random numbers are seeded: the same code always gives the same audio.
 'use strict';
@@ -318,7 +317,7 @@ async function deep(file, seconds) {
 }
 
 /* ---------------------------------------------------------------------------
- * Rain and ocean: circular loops. Each file is [last second][loop][first second],
+ * Rain: a circular loop. Each file is [last second][loop][first second],
  * and the app loops between second 1 and second 1 + length, so there is no join.
  * ------------------------------------------------------------------------- */
 
@@ -371,29 +370,6 @@ function rainLoop(R, seconds) {
   return out;
 }
 
-function oceanLoop(R, seconds, waves) {
-  const n = seconds * SR;
-  // one swell envelope per wave, wrapped around the loop
-  const body = new Float32Array(n), foam = new Float32Array(n);
-  for (let w = 0; w < waves; w++) {
-    const centre = ((w + 0.5 + (R() - 0.5) * 0.35) * n) / waves;
-    const size = 0.65 + R() * 0.35;
-    const up = (3.2 + R()) * SR, down = (5 + R() * 2) * SR;
-    for (let k = -Math.floor(up); k < down; k++) {
-      const i = (((Math.floor(centre) + k) % n) + n) % n;
-      body[i] += size * (k < 0 ? rise(1 + k / up) : 1 - rise(k / down));
-      const j = (i + Math.floor(0.9 * SR)) % n;
-      foam[j] += size * size * (k < 0 ? Math.pow(rise(1 + k / up), 3) : 1 - rise(k / (down * 0.7)));
-    }
-  }
-  return [0, 1].map(() => {
-    const low = circular(pink(R, n), new Biquad('hp', 60, 0.7), new Biquad('lp', 420, 0.6), new Biquad('lp', 900, 0.6));
-    const high = circular(pink(R, n), new Biquad('hp', 600, 0.7), new Biquad('lp', 2000, 0.6));
-    for (let i = 0; i < n; i++) low[i] = low[i] * (0.28 + body[i]) + high[i] * foam[i] * 0.5;
-    return low;
-  });
-}
-
 async function loop(file, title, channels, loudness) {
   const n = channels[0].length;
   const pad = SR;
@@ -417,10 +393,9 @@ async function loop(file, title, channels, loudness) {
 async function main() {
   const [what, file, seconds] = process.argv.slice(2);
   if (what === 'deep') await deep(file, Number(seconds) || 0);
-  else if (what === 'rain') await loop(file, 'Soft Rain', rainLoop(rng(5), 60), -43);
-  else if (what === 'ocean') await loop(file, 'Distant Ocean', oceanLoop(rng(9), 72, 7), -37);
+  else if (what === 'rain') await loop(file, 'Soft Rain', rainLoop(rng(5), 60), -19);
   else {
-    console.log('usage: node compose.js deep|rain|ocean <output.mp3> [seconds, deep only]');
+    console.log('usage: node compose.js deep|rain <output.mp3> [seconds, deep only]');
     process.exit(1);
   }
   console.log('wrote', file);

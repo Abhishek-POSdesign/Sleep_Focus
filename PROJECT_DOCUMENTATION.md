@@ -41,51 +41,23 @@ Starting from your initial blueprint ([shift_worker_sleep_focus_app_blueprint.md
 
 ---
 
-## 3. What Was Built
+## 3. What Is Built
 
-Every file lives cleanly inside `d:\Sleep & Focus Music App\`:
+The app was simplified on purpose: every tab is "pick one thing, press Start", and while something plays the screen shows only the time left and Stop. Sections 1 and 2 above record the original aims and research; some of what they describe (sliders, extra sounds, presets) has since been removed.
 
-* **`index.html` & `styles.css`**
-  * Pure-black (`#000000`) OLED night theme with dim warm amber (Sleep), calm teal (Focus), and soft lavender (Binaural) accents.
-  * Single-column thumb-friendly layout on **Android**; automatic two-column dashboard on **Windows** (controls on the left, sticky Play/Timers card and Track Library on the right).
-  * **One-Tap Quick Presets** on every tab (`Morning Shield (Auto)`, `Quiet Room (Music Only)`, `Instant Shield (Noisy Now)`; `Calm Reading`, `Deep Work`, `Noisy Room Blocker`; `Post-Shift Decompress`, `Pre-Sleep Calm`, `Calm Flow`, `Alert Work`, `Sharp Sprint`).
-  * **Bedside volume tip** (`30%–40%` device volume, 2–3 ft from pillow) shown in Sleep mode.
-* **`audio-engine.js`**
-  * **Built-in Live Synthesis:** Paul Kellet **Pink Noise**, leaky-integrated **Brown Noise** (340 Hz lowpass), synthesized **Soft Rain** and **Distant Ocean** fallbacks, and harmonic ambient pads—so the app works with zero MP3s if needed.
-  * **Gap-Free MP3 Crossfade Looper:** Loads MP3s into `AudioBuffer` memory and crossfades loop transitions over 2.5 seconds with zero clicks or silence gaps.
-  * **LFO Amplitude Modulation:** Smooth 5 Hz &rarr; 2 Hz ramp over 20 minutes for Sleep; 10 Hz / 16 Hz pulsing for Focus.
-  * **True Stereo Binaural Generator:** Dedicated left/right `StereoPannerNode` oscillators (`carrier` left, `carrier + beatHz` right) mixable with Brown Noise, Pink Noise, or Ambient Pad.
-  * **Two-Phase Sleep Fading & Auto-Handoff:** Supports both starting the shield together OR waiting until the final 2 minutes of Sleep Music to smoothly fade out music while fading in the Morning Shield (`fadeInShieldLayer`).
-  * **Android Keep-Alive:** Generates a self-contained 1-second silent WAV Data URI played in a hidden `<audio loop>` element whenever audio is running, plus `visibilitychange` `AudioContext.resume()` recovery.
-  * **Gentle Walk Chime:** Synthesizes soft two-note harmonic chimes when Focus walk breaks start and end.
-* **`app.js`**
-  * Persistent `localStorage` settings, live preset matching/highlighting, independent dual Sleep timers (`Morning Shield (Queued)` countdown until handoff), Focus **45m work / 5m walk (or 15m break)** cycle with break banner & optional browser notifications, Windows keyboard shortcuts (`Space`, `1`, `2`, `3`), Media Session lock-screen & keyboard media-key handlers, and local MP3 file picker fallback.
-* **`manifest.json`, `service-worker.js`, `icons/icon-192.png`, `icons/icon-512.png`**
-  * Full offline installable PWA setup: Network-First for HTML/CSS/JS (so updates appear on one refresh while online, with instant offline fallback) and Cache-First with HTTP `206` Range slicing for MP3s and icons.
-* **`audio/` (6 of 7 tracks installed)**
-  * `sleep-deep.mp3` (62 minutes, composed by `tools/compose/compose.js`; streamed, not decoded into memory, with a 15 s crossfade from end to start; saved offline in its own cache, so bump `MUSIC_CACHE` if the file changes)
-  * `sleep-drone.mp3` (from `Deep Analog Sleep Drone.mp3`; now used by the binaural "Ambient Pad")
-  * `sleep-piano.mp3` (from `Nocturne Sleep Palette.mp3`)
-  * `focus-alpha.mp3` (from `Focus Drift.mp3`)
-  * `loop-rain.mp3`, `loop-ocean.mp3` (composed by the same script; looped between second 1 and duration minus 1)
-  * *(Missing optional track: `focus-beta.mp3` — currently falls back cleanly to built-in Focus synth.)*
+* **Sleep:** Deep Calm (music, then silence), Morning Shield (music, then 6 hours of brown noise) and Instant Shield (music and rain together). Music runs 30 or 60 minutes and fades over its last 2.
+* **Focus:** the `focus-alpha` track with a 10 Hz pulse and a little brown noise, 25, 45 or 60 minute blocks, then a 5 minute walk break with a chime.
+* **Beats:** Unwind (6 Hz, 25 min), Before sleep (3 Hz over the sleep music, 15 min), Calm flow (10 Hz, 30 min). Headphones needed.
+* **`index.html`, `styles.css`, `app.js`:** one centred column. Countdowns read the clock, so a locked phone cannot stretch a session. Choices are saved on the device.
+* **`audio-engine.js`:** Web Audio mixer. The long sleep track is streamed through two media elements with a 15 s crossfade from end to start; the rain file loops between second 1 and duration minus 1.
+* **`service-worker.js`:** offline use. The long track has its own cache, so bump `MUSIC_CACHE` if that file changes.
+* **`audio/`:** `sleep-deep.mp3` and `loop-rain.mp3` (composed by `tools/compose/compose.js`), `focus-alpha.mp3`.
 
 ---
 
 ## 4. Logic Behind the Key Decisions
 
-1. **Zero-Server, Zero-Dependency Vanilla Code:** Using plain HTML/CSS/JavaScript with Web Audio API means no build tools to break, instant loading, tiny file size, and \$0 ongoing hosting or subscription costs.
-2. **One-Tap Presets + Full Sliders Underneath:** Beginners shouldn't have to guess `15%` vs `30%` noise mixes, yet power users still want manual control. Highlighting the active preset automatically whenever sliders match gives clarity without removing flexibility.
-3. **"After Music Fades" as the Default Sleep Handoff:** Falling asleep to pure slow music (without background noise hiss), then automatically crossfading into low Brown Noise only during the final 2 minutes of the music timer protects deep sleep onset while guarding noisy morning hours.
-4. **Keeping Binaural Beats Below the Backdrop Layer:** Pure sine tones at high volume feel fatiguing. Defaulting Binaural Tone Volume to `15%–20%` underneath `30%–35%` Brown/Pink noise keeps sessions comfortable for 15–30 minutes.
-5. **Network-First App Shell + Cache-First Audio:** During testing, a pure Cache-First Service Worker kept serving old HTML on reload. Splitting the strategy gives both instant app updates when online and rock-solid Airplane Mode playback offline.
-
----
-
-## 5. Future Upgrades
-
-1. **Add `audio/focus-beta.mp3`:** Generate the 4th Lyria track (`120 BPM` rhythmic minimal focus electronic track) and drop it into `audio/focus-beta.mp3` so **Alert Focus (16 Hz)** uses a full custom track instead of the built-in synth.
-2. **Deploy Online for Free (Android Home-Screen Install):** Upload this folder to **Cloudflare Pages** (drag-and-drop) or **GitHub Pages** to get a free permanent `https://` link so you can install the app onto your Android phone and test **Airplane Mode** + overnight locked-screen playback.
-3. **Gentle Dawn Wake-Up Chime:** Optional progressive 60-second soft chime at the end of a 6-hour Morning Noise Shield so you wake up gently after a shift sleep block.
-4. **Custom "Save My Mix" Slots:** Let you save your own tweaked slider mixes alongside the built-in science presets.
-5. **Simple Settings Share Code:** A small copy/paste text code (or QR code) to mirror your favorite settings between Windows and Android without needing a login server.
+1. **Plain HTML, CSS and JavaScript:** no build step, nothing to pay for, works offline.
+2. **One choice and one button:** fixed, sensible levels instead of sliders; loudness is set with the device's volume buttons.
+3. **Music that fades to silence by default:** noise is there only when a shield is chosen.
+4. **Network-first app files, cache-first audio:** updates appear on reload while online, and playback works in airplane mode.
