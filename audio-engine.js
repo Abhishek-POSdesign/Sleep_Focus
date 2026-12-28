@@ -5,15 +5,7 @@
 (function (global) {
   'use strict';
 
-  const TRACK_IDS = [
-    'sleep-deep',
-    'sleep-drone',
-    'sleep-piano',
-    'focus-alpha',
-    'focus-beta',
-    'loop-rain',
-    'loop-ocean'
-  ];
+  const TRACK_IDS = ['sleep-deep', 'focus-alpha', 'loop-rain'];
 
   // Very long tracks are streamed instead of being decoded into memory
   // (62 minutes of decoded stereo would need more than 1 GB).
@@ -96,7 +88,8 @@
 
       // Decoded MP3 buffers & availability
       this.trackBuffers = {};
-      this.trackSources = {}; // 'mp3' | 'local' | 'synth'
+      this.trackSources = {}; // 'mp3' | 'synth'
+      this.loading = {}; // one promise per track while it is being read
       this.streams = {}; // media elements for STREAM_TRACKS, created on first use
 
       // Active playback handles
@@ -104,10 +97,6 @@
       this.activeShieldStopper = null;
       this.isPlaying = false;
       this.activeMode = 'sleep';
-
-      // Ramp tracking for UI Hz readout
-      this.sleepRampStartTime = null;
-      this.sleepRampDurationSec = 1200; // 20 minutes
 
       // Android Chrome background lock-screen keep-alive element
       this.keepAliveEl = document.createElement('audio');
@@ -118,8 +107,6 @@
       this.keepAliveEl.setAttribute('playsinline', '');
       this.keepAliveEl.style.display = 'none';
       document.body.appendChild(this.keepAliveEl);
-
-      this.onLibraryChange = null;
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && this.isPlaying && this.ctx && this.ctx.state === 'suspended') {
@@ -228,67 +215,32 @@
       return buffer;
     }
 
-    async probeBundledTracks() {
-      // Only fetch over http/https; file:// cannot fetch relative MP3s without user file picker
+    // Read the bundled files. Decoding works before the first tap, so this does
+    // not wait for the audio context to be allowed to play.
+    probeBundledTracks() {
+      // Only fetch over http/https; file:// cannot fetch relative MP3s
       const canFetch = global.location.protocol === 'http:' || global.location.protocol === 'https:';
       for (const id of TRACK_IDS) {
-        if (!this.trackSources[id]) {
-          this.trackSources[id] = 'synth';
-        }
+        this.trackSources[id] = 'synth';
         if (!canFetch) continue;
         if (STREAM_TRACKS[id]) {
           // Nothing to download up front; it streams when played
           this.trackSources[id] = 'mp3';
           continue;
         }
-        try {
-          const res = await fetch(`audio/${id}.mp3`);
-          if (res.ok) {
+        this.loading[id] = (async () => {
+          try {
+            const res = await fetch(`audio/${id}.mp3`);
+            if (!res.ok) return;
             const arr = await res.arrayBuffer();
-            await this.ensureContext();
-            const decoded = await this.ctx.decodeAudioData(arr);
-            this.trackBuffers[id] = decoded;
+            this.ensureContext().catch(() => {});
+            this.trackBuffers[id] = await this.ctx.decodeAudioData(arr);
             this.trackSources[id] = 'mp3';
+          } catch (_) {
+            // Graceful fallback to synth
           }
-        } catch (_) {
-          // Graceful fallback to synth
-        }
+        })();
       }
-      if (typeof this.onLibraryChange === 'function') {
-        this.onLibraryChange(this.getTrackSummary());
-      }
-    }
-
-    async loadLocalFiles(fileList) {
-      await this.ensureContext();
-      let loadedCount = 0;
-
-      for (const file of fileList) {
-        const lower = file.name.toLowerCase();
-        const matchedId = TRACK_IDS.find((id) => !STREAM_TRACKS[id] && lower.includes(id));
-        if (!matchedId) continue;
-        try {
-          const arr = await file.arrayBuffer();
-          const decoded = await this.ctx.decodeAudioData(arr);
-          this.trackBuffers[matchedId] = decoded;
-          this.trackSources[matchedId] = 'local';
-          loadedCount++;
-        } catch (_) {
-          // Ignore invalid file
-        }
-      }
-
-      if (typeof this.onLibraryChange === 'function') {
-        this.onLibraryChange(this.getTrackSummary());
-      }
-      return loadedCount;
-    }
-
-    getTrackSummary() {
-      return TRACK_IDS.map((id) => ({
-        id,
-        source: this.trackSources[id] || 'synth'
-      }));
     }
 
     _startCrossfadedBufferLoop(buffer, destNode, fadeSec = 2.5) {
@@ -386,7 +338,7 @@
       // The file could not be played (for example offline before it was saved)
       const fallBack = () => {
         if (!live() || synthStopper) return;
-        synthStopper = this._startSynthPad('sleep-drone', this.modCarrierGain);
+        synthStopper = this._startSynthPad('sleep-deep', this.modCarrierGain);
       };
 
       const fade = (deck, to, seconds) => {
@@ -477,7 +429,7 @@
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = trackId === 'focus-beta' ? 620 : trackId === 'focus-alpha' ? 480 : 320;
+      filter.frequency.value = trackId === 'focus-alpha' ? 480 : 320;
       filter.Q.value = 0.7;
 
       filter.connect(padGain);
@@ -485,12 +437,10 @@
 
       // Gentle chord voicings tuned to be soft and non-intrusive
       const chordMap = {
-        'sleep-drone': [110, 164.81, 220],      // Warm A2-E3-A3
-        'sleep-piano': [130.81, 196.0, 246.94], // Soft Cmaj7 pad
-        'focus-alpha': [146.83, 220.0, 261.63], // Calm Dm7 pad
-        'focus-beta': [164.81, 246.94, 329.63]  // Crisp E5 open pad
+        'sleep-deep': [110, 164.81, 220],     // Warm A2-E3-A3
+        'focus-alpha': [146.83, 220.0, 261.63] // Calm Dm7 pad
       };
-      const freqs = chordMap[trackId] || chordMap['sleep-drone'];
+      const freqs = chordMap[trackId] || chordMap['sleep-deep'];
       const oscs = [];
 
       freqs.forEach((f, idx) => {
@@ -532,16 +482,13 @@
     _startNoiseOrNature(type, destNode) {
       if (type === 'off') return null;
 
-      // Rain/ocean files: the bundled ones loop exactly, a user's own file is crossfaded
-      if ((type === 'loop-rain' || type === 'loop-ocean') && this.trackBuffers[type]) {
-        return this.trackSources[type] === 'mp3'
-          ? this._startPaddedLoop(this.trackBuffers[type], destNode)
-          : this._startCrossfadedBufferLoop(this.trackBuffers[type], destNode, 2.0);
+      if (type === 'loop-rain' && this.trackBuffers[type]) {
+        return this._startPaddedLoop(this.trackBuffers[type], destNode);
       }
 
       const now = this.ctx.currentTime;
       const src = this.ctx.createBufferSource();
-      src.buffer = type === 'pink' || type === 'loop-rain' ? this.pinkBuffer : this.brownBuffer;
+      src.buffer = type === 'loop-rain' ? this.pinkBuffer : this.brownBuffer;
       src.loop = true;
 
       const outGain = this.ctx.createGain();
@@ -549,31 +496,15 @@
       outGain.gain.linearRampToValueAtTime(1.0, now + 1.8);
 
       const filter = this.ctx.createBiquadFilter();
-      let waveLfo = null;
 
       if (type === 'brown') {
         filter.type = 'lowpass';
         filter.frequency.value = 340;
-      } else if (type === 'pink') {
-        filter.type = 'lowpass';
-        filter.frequency.value = 2600;
-      } else if (type === 'loop-rain') {
+      } else {
         // Soft distant roof rain synthesis fallback
         filter.type = 'bandpass';
         filter.frequency.value = 1150;
         filter.Q.value = 0.45;
-      } else if (type === 'loop-ocean') {
-        // Slow rolling muffled ocean wave synthesis fallback
-        filter.type = 'lowpass';
-        filter.frequency.value = 280;
-        waveLfo = this.ctx.createOscillator();
-        waveLfo.type = 'sine';
-        waveLfo.frequency.value = 0.11; // ~9-second wave swell
-        const waveDepth = this.ctx.createGain();
-        waveDepth.gain.value = 180;
-        waveLfo.connect(waveDepth);
-        waveDepth.connect(filter.frequency);
-        waveLfo.start(now);
       }
 
       src.connect(filter);
@@ -588,7 +519,6 @@
         outGain.gain.linearRampToValueAtTime(0.0001, t + 0.4);
         setTimeout(() => {
           try { src.stop(); src.disconnect(); } catch (_) {}
-          if (waveLfo) { try { waveLfo.stop(); waveLfo.disconnect(); } catch (_) {} }
           try { filter.disconnect(); outGain.disconnect(); } catch (_) {}
         }, 450);
       };
@@ -671,40 +601,27 @@
       this.binauralBusGain.gain.linearRampToValueAtTime(target, now + 1.5);
     }
 
-    setModulation(mode, depthPercent, fixedHz) {
+    setModulation(depthPercent, hz) {
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
       const depth = Math.max(0, Math.min(0.35, depthPercent / 100));
 
       // Keep total peak gain <= 1.0 by centering around (1 - depth / 2)
-      const base = 1.0 - depth / 2;
-      const amp = depth / 2;
-
       this.modCarrierGain.gain.cancelScheduledValues(now);
-      this.modCarrierGain.gain.setTargetAtTime(base, now, 0.08);
+      this.modCarrierGain.gain.setTargetAtTime(1.0 - depth / 2, now, 0.08);
       this.lfoDepthGain.gain.cancelScheduledValues(now);
-      this.lfoDepthGain.gain.setTargetAtTime(amp, now, 0.08);
-
+      this.lfoDepthGain.gain.setTargetAtTime(depth / 2, now, 0.08);
       this.lfoOsc.frequency.cancelScheduledValues(now);
-      if (mode === 'sleep') {
-        this.sleepRampStartTime = now;
-        this.lfoOsc.frequency.setValueAtTime(5, now);
-        this.lfoOsc.frequency.linearRampToValueAtTime(2, now + this.sleepRampDurationSec);
-      } else {
-        this.sleepRampStartTime = null;
-        this.lfoOsc.frequency.setValueAtTime(fixedHz || 10, now);
-      }
-    }
-
-    getCurrentSleepHz() {
-      if (!this.ctx || this.sleepRampStartTime === null) return 5.0;
-      const elapsed = Math.max(0, this.ctx.currentTime - this.sleepRampStartTime);
-      const ratio = Math.min(1, elapsed / this.sleepRampDurationSec);
-      return 5.0 - 3.0 * ratio;
+      this.lfoOsc.frequency.setValueAtTime(hz, now);
     }
 
     async startSession(config) {
       await this.ensureContext();
+      // Wait for any file this session needs that is still being read
+      await Promise.all([
+        config.mode === 'focus' && this.loading['focus-alpha'],
+        config.sleepShieldType === 'loop-rain' && this.loading['loop-rain']
+      ]);
       this.stopSession(true);
 
       this.activeMode = config.mode;
@@ -720,28 +637,27 @@
       if (config.mode === 'sleep') {
         this.setMusicVolume(config.sleepMusicVol);
         this.setShieldVolume(config.sleepShieldVol);
-        this.setModulation('sleep', config.sleepPulseDepth);
+        this.setModulation(config.sleepPulseDepth, 5);
         this._startMusicTrack(config.sleepTrack);
         const startShieldNow = config.sleepTrack === 'none' || config.sleepShieldStart !== 'after';
         if (startShieldNow) {
           this._startShieldLayer(config.sleepShieldType);
         }
       } else if (config.mode === 'focus') {
-        const hz = config.focusTrack === 'focus-beta' ? 16 : 10;
         this.setMusicVolume(config.focusMusicVol);
         this.setShieldVolume(config.focusNoiseVol);
-        this.setModulation('focus', config.focusPulseDepth, hz);
+        this.setModulation(config.focusPulseDepth, 10);
         this._startMusicTrack(config.focusTrack);
         this._startShieldLayer(config.focusNoiseVol > 0 ? 'brown' : 'off');
       } else if (config.mode === 'binaural') {
-        this.setModulation('binaural', 0, 10);
+        this.setModulation(0, 10);
         this._startBinauralOscs(config.binauralCarrier, config.binauralPreset, config.binauralVol);
 
-        if (config.binauralBackdrop === 'sleep-drone') {
+        if (config.binauralBackdrop === 'sleep-deep') {
           this.setMusicVolume(config.binauralBackdropVol);
           this.setShieldVolume(0);
-          this._startMusicTrack('sleep-drone');
-        } else if (config.binauralBackdrop === 'brown' || config.binauralBackdrop === 'pink') {
+          this._startMusicTrack('sleep-deep');
+        } else if (config.binauralBackdrop === 'brown') {
           this.setMusicVolume(0);
           this.setShieldVolume(config.binauralBackdropVol);
           this._startShieldLayer(config.binauralBackdrop);
@@ -754,7 +670,6 @@
 
     stopSession(immediate = false) {
       this.isPlaying = false;
-      this.sleepRampStartTime = null;
 
       if (this.activeMusicStopper) {
         this.activeMusicStopper();
@@ -778,7 +693,6 @@
         this.activeMusicStopper();
         this.activeMusicStopper = null;
       }
-      this.sleepRampStartTime = null;
     }
 
     stopShieldOnly() {
@@ -799,17 +713,6 @@
       // Keep noise gentle so overnight max isn't jarring
       const val = Math.max(0, Math.min(0.65, (percent / 100) * 0.65));
       this.shieldBusGain.gain.setTargetAtTime(val, this.ctx.currentTime, 0.05);
-    }
-
-    setBinauralParams(carrierHz, beatHz, volPercent) {
-      if (!this.ctx || !this.isPlaying || this.activeMode !== 'binaural') return;
-      const now = this.ctx.currentTime;
-      if (this.binauralLeftOsc && this.binauralRightOsc) {
-        this.binauralLeftOsc.frequency.setTargetAtTime(carrierHz, now, 0.06);
-        this.binauralRightOsc.frequency.setTargetAtTime(carrierHz + beatHz, now, 0.06);
-      }
-      const target = (volPercent / 100) * 0.35;
-      this.binauralBusGain.gain.setTargetAtTime(target, now, 0.06);
     }
 
     fadeOutMusicLayer(durationSec = 120) {

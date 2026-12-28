@@ -1,6 +1,6 @@
 /* NightShift Audio Service Worker — Cache-First offline shell + safe optional MP3 caching + Range support */
 
-const CACHE_NAME = 'nightshift-audio-v5';
+const CACHE_NAME = 'nightshift-audio-v6';
 // Large music files have their own cache, so app updates do not download them again.
 // Change this name if one of these files changes.
 const MUSIC_CACHE = 'nightshift-music-v1';
@@ -18,12 +18,8 @@ const CORE_ASSETS = [
 ];
 
 const OPTIONAL_AUDIO = [
-  './audio/sleep-drone.mp3',
-  './audio/sleep-piano.mp3',
   './audio/focus-alpha.mp3',
-  './audio/focus-beta.mp3',
-  './audio/loop-rain.mp3',
-  './audio/loop-ocean.mp3'
+  './audio/loop-rain.mp3'
 ];
 
 self.addEventListener('install', (event) => {
